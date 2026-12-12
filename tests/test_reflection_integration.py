@@ -13,6 +13,7 @@ from clinical_skill_loop.learning.reflection import reflect
 from clinical_skill_loop.learning.library import apply_proposal, publish
 from clinical_skill_loop.agent.skills import snapshot
 from clinical_skill_loop.agent.harness import run_case
+from harness_sync import wait_for_tool_result
 from test_clinical import synthetic_case
 from clinical_skill_loop.learning.feedback import loaded_native_skills
 
@@ -55,6 +56,8 @@ class ReflectionIntegrationTests(unittest.TestCase):
                 requests.append(payload)
                 if step < len(actions):
                     name, arguments = actions[step]
+                    if step and actions[step - 1][0] == "skill":
+                        wait_for_tool_result(root / "reflection", payload["messages"][-1]["tool_call_id"])
                     delta = {"role": "assistant", "tool_calls": [{"index": 0, "id": f"call_{step}",
                              "type": "function", "function": {"name": name if name == "skill" else "mcp__feedback__" + name,
                              "arguments": json.dumps(arguments)}}]}
@@ -99,8 +102,11 @@ class ReflectionIntegrationTests(unittest.TestCase):
                                  "Synthetic reflection", [case], library, feedback_mode=feedback_mode)
                 self.assertEqual(result["status"], "completed", result)
                 attempts = root / "reflection/attempts"
-                self.assertEqual(json.loads((attempts / "attempt-0001/validation.json").read_text())["status"], "failed")
-                self.assertEqual(json.loads((attempts / "attempt-0002/validation.json").read_text())["status"], "passed")
+                first = json.loads((attempts / "attempt-0001/validation.json").read_text())
+                second = json.loads((attempts / "attempt-0002/validation.json").read_text())
+                self.assertEqual(first["status"], "failed", first)
+                self.assertIn("Load existing skills", first["error"])
+                self.assertEqual(second["status"], "passed", second)
                 self.assertEqual(json.loads((root / "reflection/selected.json").read_text())["validation_id"], "attempt-0002")
                 self.assertIn("Load existing skills", json.dumps(requests))
                 self.assertIn("Visible catalog summary", json.dumps(requests[0]))

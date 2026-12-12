@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 from clinical_skill_loop.experiments import learning
 from scripts.evaluation import audit_learning
+from harness_sync import wait_for_tool_result
 from test_clinical import synthetic_case
 from test_dual_model import serving
 
@@ -74,6 +75,9 @@ class PersonalizedNativeControllerTests(unittest.TestCase):
                     final = '{"diagnosis":"appendicitis","treatment":"synthetic"}'
                 if count < len(actions):
                     name,args = actions[count]
+                    if count and actions[count - 1][0] == 'skill':
+                        phase = 'teacher' if 'mcp__teacher__read_case' in tools else 'reflection'
+                        wait_for_tool_result(output / f'steps/{position:04d}/{phase}', messages[-1]['tool_call_id'])
                     delta = {'role':'assistant','tool_calls':[{'index':0,'id':f'call_{count}',
                         'type':'function','function':{'name':name,'arguments':json.dumps(args)}}]}
                     finish = 'tool_calls'
