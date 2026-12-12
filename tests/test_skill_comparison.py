@@ -1,4 +1,4 @@
-"""Holdout comparisons remain valid when only the training partition expands."""
+"""Test set comparisons remain valid when only the training partition expands."""
 
 import unittest
 

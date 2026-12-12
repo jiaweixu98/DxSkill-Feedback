@@ -1,4 +1,4 @@
-"""Compare audited runs on the same fixed holdout and frozen diagnosis metric."""
+"""Compare audited runs on the same test set with a frozen diagnosis metric."""
 
 if not __debug__:
     raise RuntimeError("Run without -O or PYTHONOPTIMIZE; validation requires assertions.")
@@ -50,7 +50,7 @@ def main():
             f"{summary['by_class'][label]['accuracy']:.1%}" for label in loaded[0][1]['by_class']) + ' |')
     text = '''# Model comparison
 
-Each run used the same 400 held-out cases, the same clinical instructions and
+Each run used the same 400 test cases, the same clinical instructions and
 six replicas with tensor parallelism set to one. The scorer evaluates primary
 diagnosis. Unfinished cases count as incorrect.
 

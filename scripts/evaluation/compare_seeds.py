@@ -91,7 +91,7 @@ def main():
     assert len(sessions) == len(args.originals) * 800
     text = f'''# Two-seed comparison
 
-Each model ran twice on the same 400 held-out patients with engine seeds 0 and {args.seed}.
+Each model ran twice on the same 400 test patients with engine seeds 0 and {args.seed}.
 The audit verified distinct sessions across runs. Each run used six replicas
 with tensor parallelism set to one. Unfinished cases count as incorrect.
 

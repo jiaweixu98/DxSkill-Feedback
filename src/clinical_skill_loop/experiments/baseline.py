@@ -30,11 +30,11 @@ def main() -> None:
     parser.add_argument("--prompt", type=Path, help="Override the system prompt Markdown file")
     parser.add_argument("--split", type=Path, default=Path("data/splits/pilot-seed42.json"))
     parser.add_argument("--partition", choices=["train", "holdout"], required=True)
-    parser.add_argument("--limit", type=int, help="Training smoke tests only; holdout always runs all 400")
+    parser.add_argument("--limit", type=int, help="Training smoke tests only; testing always uses all 400 patients")
     parser.add_argument("--endpoints", nargs="+", default=["http://127.0.0.1:8000/v1"])
     parser.add_argument("--workers-per-endpoint", type=int, default=1)
     parser.add_argument("--skills-snapshot", type=Path, help="Frozen version directory containing manifest.json and skills/")
-    parser.add_argument("--serving-manifest", type=Path, help="Required for the final holdout run")
+    parser.add_argument("--serving-manifest", type=Path, help="Required for evaluation on the test set")
     parser.add_argument("--model", help="Override the configured model; also pin --model-revision")
     parser.add_argument("--model-revision", help="Required when selecting another model")
     parser.add_argument("--reasoning-effort", choices=["low", "none"])
@@ -62,9 +62,9 @@ def main() -> None:
     validate_split(archive, split)
     cases = split[args.partition]
     if args.partition == "holdout" and (args.limit is not None or len(cases) != 400):
-        parser.error("The baseline must include all 400 saved holdout cases")
+        parser.error("The baseline must include all 400 test cases")
     if args.partition == "holdout" and args.serving_manifest is None:
-        parser.error("Record the serving environment before the holdout run")
+        parser.error("Record the serving environment before testing")
     if args.limit is not None:
         if not 0 < args.limit <= len(cases):
             parser.error("Invalid training smoke-test limit")

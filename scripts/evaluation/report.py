@@ -57,7 +57,7 @@ def render_report(root: Path) -> str:
         "",
         "## Run configuration",
         "",
-        f"- Partition — {manifest['partition']}",
+        f"- Partition — {'test' if manifest['partition'] == 'holdout' else manifest['partition']}",
         f"- Skill library — {library}",
         f"- Model revision — `{manifest['model_revision']}`",
         f"- Engine seed — {serving.get('engine_seed', 'unrecorded')}",

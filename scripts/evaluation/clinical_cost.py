@@ -1,4 +1,4 @@
-"""Apply the paper's fixed request prices to a newly audited holdout run."""
+"""Apply the paper's fixed request prices to an audited evaluation on the test set."""
 
 import argparse
 import json
@@ -73,7 +73,7 @@ def summarize(run):
         or not count
         or sha256_file(run / "manifest.json") != audit["manifest_sha256"]
     ):
-        raise ValueError("Expected a complete audited holdout manifest")
+        raise ValueError("Expected a complete audited test set manifest")
     rows = []
     for index in range(count):
         event_path = f"cases/{index:04d}/events.jsonl"

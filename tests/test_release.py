@@ -68,7 +68,7 @@ class ReleaseTests(unittest.TestCase):
                 "summary_sha256": sha256_file(root / "summary.json"),
             }))
             report = render_report(root)
-            for field in ("400/400", "synthetic-tree", "32,768", "8,192", "3 per replica", "23.5 seconds"):
+            for field in ("Partition — test", "400/400", "synthetic-tree", "32,768", "8,192", "3 per replica", "23.5 seconds"):
                 self.assertIn(field, report)
-            for field in ("PRIVATE_SENTINEL", str(root), "A6000", "empty-frozen"):
+            for field in ("holdout", "PRIVATE_SENTINEL", str(root), "A6000", "empty-frozen"):
                 self.assertNotIn(field, report)

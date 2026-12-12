@@ -10,7 +10,7 @@ Can a clinical agent use what it learned from one patient to diagnose the next? 
 
 ## When does learning from experience help?
 
-On 400 held-out MIMIC-CDM cases, Qwen3-30B-A3B reached **77.5%** diagnostic accuracy without learned skills. When it revised skills using only its own encounter history, accuracy fell to **28.2%**. With personalized teacher advice, the same student wrote its own skills and reached **89.1%**.
+On the 400-patient MIMIC-CDM test set, Qwen3-30B-A3B reached **77.5%** diagnostic accuracy without learned skills. When it revised skills using only its own encounter history, accuracy fell to **28.2%**. With personalized teacher advice, the same student wrote its own skills and reached **89.1%**.
 
 <p align="center">
   <a href="docs/figures/clinical-cost.png"><img src="docs/figures/clinical-cost.png" width="600" alt="Qwen accuracy against simulated cost per patient. Accuracy was 77.5% without learning, 28.2% with the trajectory alone, 81.4% with correctness feedback, 86.9% with the reference diagnosis, 83.4% with guidelines, and 89.1% with teacher advice."></a>
@@ -43,7 +43,7 @@ python -m unittest discover -s tests -p 'test_*native*controller.py' -v
 
 ## How does the agent learn?
 
-The agent sees skill names and descriptions, then loads the instructions it needs. After diagnosis, it reviews the encounter and proposes edits. Accepted edits carry over to the next patient. During held-out evaluation, the library is frozen and the agent receives no feedback.
+The agent sees skill names and descriptions, then loads the instructions it needs. After diagnosis, it reviews the encounter and proposes edits. Accepted edits carry over to the next patient. During evaluation on the test set, the library is frozen and the agent receives no feedback.
 
 <p align="center">
   <a href="docs/figures/architecture-detailed.png"><img src="docs/figures/architecture-detailed.png" width="100%" alt="DxSkill learning loop. The student requests exams, labs, and imaging, submits a diagnosis, and revises skills using one of five feedback conditions. The next patient starts with the updated library."></a>
@@ -61,7 +61,7 @@ The agent sees skill names and descriptions, then loads the instructions it need
 
 In the **teacher-editing** experiment a separate model writes the proposed changes for F1–F3. In F5 the teacher gives advice and the student writes the changes. The **empty baseline** goes directly to evaluation with no learned skills.
 
-The [experiment guide](docs/experiments.md) covers Qwen and Gemma, the 250 training encounters, and evaluation on 400 held-out patients. It distinguishes independent learning runs from repeated inference with the same library.
+The [experiment guide](docs/experiments.md) covers Qwen and Gemma, the 250 training encounters, and evaluation on a separate test set of 400 patients. It distinguishes independent learning runs from repeated inference with the same library.
 
 ## Where to look in the code
 
@@ -70,7 +70,7 @@ The [experiment guide](docs/experiments.md) covers Qwen and Gemma, the 250 train
 | How are observations retrieved and diagnoses scored? | [Clinical tools](src/clinical_skill_loop/agent/tools.py) and [diagnosis scorer](src/clinical_skill_loop/evaluation/diagnosis.py) |
 | How does feedback change what the reviser can see? | [Evidence filtering](src/clinical_skill_loop/learning/feedback.py) and [teacher](src/clinical_skill_loop/learning/teacher.py) |
 | How is a proposed edit validated and published? | [Workshop](src/clinical_skill_loop/learning/workshop.py), [validation](src/clinical_skill_loop/learning/validation.py), and [versioning](src/clinical_skill_loop/learning/library.py) |
-| When is a skill library frozen? | [Learning loop](src/clinical_skill_loop/experiments/learning.py) and [holdout runner](src/clinical_skill_loop/experiments/baseline.py) |
+| When is a skill library frozen? | [Learning loop](src/clinical_skill_loop/experiments/learning.py) and [test set evaluation](src/clinical_skill_loop/experiments/baseline.py) |
 | How can I check a run? | [Training audit](scripts/evaluation/audit_learning.py), [evaluation audit](scripts/evaluation/audit.py), and [simulated costs](scripts/evaluation/clinical_cost.py) |
 
 ## Scope and data access

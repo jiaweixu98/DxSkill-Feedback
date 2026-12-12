@@ -28,7 +28,7 @@ def write_index(root: Path, steps: list[dict]) -> None:
                      f"{reflection_links} | "
                      f"[diff]({prefix}/skills.diff) |")
     lines.extend(["", "## Checkpoints", "", "[Evaluation plan](checkpoints.json)", "",
-                  "Empty libraries reuse the existing baseline; duplicate library hashes share one holdout evaluation.", ""])
+                  "Empty libraries reuse the existing baseline; duplicate library hashes share one evaluation on the test set.", ""])
     (root / "index.md").write_text("\n".join(lines), encoding="utf-8")
 
 
@@ -58,12 +58,12 @@ def write_training_summary(root: Path, steps: list[dict], summary: dict) -> None
     if len(candidates) < 2 and len(created) > 1:
         candidates = sorted(set([created[0]["version_after"], *candidates]))
     lines = ["# Training results", "", f"- Completed cases: **{summary['training_cases']}**",
-             f"- Training diagnosis accuracy: **{summary['accuracy']:.2%}** (not holdout accuracy)",
+             f"- Training diagnosis accuracy: **{summary['accuracy']:.2%}**",
              f"- New skill versions: **{summary['skill_versions']}**; v0 is the initial empty library.",
              f"- Rejected updates: **{summary['rejected_updates']}**",
              f"- Policy-blocked updates: **{summary.get('policy_blocked_updates', 0)}**",
              f"- Training wall time: **{summary['elapsed_seconds']:.1f} seconds**",
-             f"- Candidate versions for review before holdout: **{', '.join('v' + str(v) for v in candidates) or 'None'}**",
+             f"- Candidate versions for review before testing: **{', '.join('v' + str(v) for v in candidates) or 'None'}**",
              "", "[All case traces and prompts](index.md) · [Raw summary](summary.json) · [Audit](audit.json)",
              "", "## Version chronology", "",
              "| Version | Created after case | Skill count | Changed files | Diff |",

@@ -65,6 +65,6 @@ def prepare():
     protocol = {'archive_sha256':digest,'split_sha256':hashlib.sha256(SPLIT.read_bytes()).hexdigest(),
                 'train':split['train'][:250],'holdout':split['holdout']}
     (out/'split.json').write_text(json.dumps(protocol,indent=2)+'\n')
-    print('Prepared 250 training and 400 holdout cases; patient overlap: 0')
+    print('Prepared 250 training and 400 test cases; patient overlap: 0')
 
 if __name__=='__main__': prepare()

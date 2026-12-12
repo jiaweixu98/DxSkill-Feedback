@@ -9,10 +9,10 @@ from clinical_skill_loop.agent.skills import verify_snapshot
 
 
 def check_holdout(manifest, reference):
-    """Allow an expanded training split only when the actual holdout is unchanged."""
+    """Allow an expanded training split only when the test set is unchanged."""
     identity = (manifest["archive_sha256"], manifest["cases"])
     if manifest["partition"] != "holdout" or (reference is not None and identity != reference):
-        raise ValueError("Holdout archive or ordered cases differ")
+        raise ValueError("Test archive or ordered cases differ")
     return identity
 
 
@@ -64,8 +64,8 @@ def main():
     lines = ["# Two-seed skill comparison", "",
              f"Training used {training_serving['gpu_count']} GPU(s), {training_serving['replicas']} replica(s), "
              f"TP sizes {training_serving['tensor_parallel_sizes']}, with cases processed sequentially.", "",
-             "One sequential training run; the same 400 held-out patients evaluated with inference engine seeds 0 and 1. "
-             "Empty-skill results reuse the original baseline. No holdout feedback or skill updates.", "",
+             "One sequential training run; the same 400 test patients evaluated with inference engine seeds 0 and 1. "
+             "Empty-skill results reuse the original baseline. No feedback or skill updates during testing.", "",
              "| Library | Created after training case | Seed 0 | Seed 1 | Mean accuracy | Delta | Mean seconds |",
              "| --- | ---: | ---: | ---: | ---: | ---: | ---: |"]
     for row in rows:

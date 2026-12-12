@@ -38,7 +38,7 @@ def main():
                         workers.append(subprocess.Popen(command('--phase','holdout','--seed',infer,
                             '--output',holdout,'--memory',memory,'--shards',4,'--shard',shard),cwd=ROOT))
                     codes=[p.wait() for p in workers]
-                    if any(codes): raise RuntimeError(f'Holdout worker failed: {codes}; inspect traces before resuming')
+                    if any(codes): raise RuntimeError(f'Test set worker failed: {codes}; inspect traces before resuming')
                 finally:
                     for worker in workers:
                         if worker.poll() is None: worker.terminate()

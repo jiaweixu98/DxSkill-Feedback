@@ -38,7 +38,7 @@ def main() -> None:
     split.add_argument("--holdout", type=int, default=400)
     split.add_argument("--seed", type=int, default=42)
     split.add_argument("--output", type=Path, required=True)
-    extend = commands.add_parser("extend-split", help="Append training patients while preserving the old prefix and holdout")
+    extend = commands.add_parser("extend-split", help="Append training patients while preserving the old prefix and test set")
     extend.add_argument("archive", type=Path)
     extend.add_argument("--split", type=Path, required=True)
     extend.add_argument("--train", type=int, required=True)

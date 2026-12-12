@@ -19,17 +19,17 @@ The adapter supports both training and evaluation from a fresh checkout.
 | Thinking | off | non-thinking Instruct |
 | Training | first 250 patients of the fixed training split, seeds 0/1 | same |
 | Training context, diagnosis and native experience generation | 16,384 | same |
-| Frozen evaluation | confirmation 400, inference seeds 0/1 per memory | same |
+| Frozen evaluation | 400-patient test set, inference seeds 0/1 per memory | same |
 | Evaluation context | 32,768 | same |
 | Output cap per request | 8,192, bounded by remaining context | 4,096 |
 | Native sampling | temperature 0.1, top-p 0.7, top-k 50 | same |
 | Diagnosis budget | 20 actions, 900 seconds | same |
-| Parallelism | sequential learning; 4 independent holdout workers | same |
+| Parallelism | sequential learning; 4 independent evaluation workers | same |
 
 Two fresh training runs and four frozen evaluations. **Never import Qwen memories
 for a Gemma self-learning comparison.** The runner checks training-model provenance.
 PubMed/guideline retrieval are disabled; native experience search is enabled.
-No holdout feedback or memory updates. All 400 cases remain in the score denominator.
+The agent receives no feedback and makes no memory updates on the test set. All 400 cases remain in the score denominator.
 Both native Gracious Diagnosis and conservative diagnosis-only accuracy are reported;
 the latter does not assess the DxSkill JSON format.
 
@@ -79,7 +79,7 @@ python -m local_experiment.prepare_data
 ```
 
 Preparation checks the archive hash, exact split files and patient disjointness.
-It never samples a replacement holdout. Preserve the two split JSON files in
+It uses the same test set as DxSkill. Preserve the two split JSON files in
 `$DXSKILL_PROJECT/splits/` without edits.
 
 ## 2. Start the model on your allocated GPU
@@ -131,8 +131,8 @@ CUDA_VISIBLE_DEVICES='' python -m local_experiment.campaign \
 
 Use tmux or your scheduler to keep the process alive. Run the same command to
 resume unchanged committed work; configuration/source changes refuse resume.
-Training libraries are audited before holdout; holdout freezes the 250-experience
-library and verifies it after each case. Final `results.json` and `REPORT.md` are
+Training libraries are audited before testing. Evaluation freezes the library of
+250 experiences and verifies it after each test case. Final `results.json` and `REPORT.md` are
 written only after both training runs and all four evaluations pass audits.
 Do not optimize Python with `-O` (the native adapter uses assertions).
 

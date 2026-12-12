@@ -1,4 +1,4 @@
-"""Run upstream DxEvolve on fixed patient-disjoint train/holdout partitions.
+"""Run upstream DxEvolve on fixed, patient-disjoint training and test sets.
 No alternate agent implementation: uses native executor, clinical tools, feedback,
 construct_experience and ExperienceStore. Case-level atomic checkpoints enable resume.
 """
@@ -51,8 +51,8 @@ def read_pickle(path):
     with Path(path).open('rb') as f: return pickle.load(f)
 
 class FrozenStore(ExperienceStore):
-    def add_experience(self,*a,**kw): raise RuntimeError('Holdout experience mutation forbidden')
-    def save(self): raise RuntimeError('Holdout experience publication forbidden')
+    def add_experience(self,*a,**kw): raise RuntimeError('Cannot update experience during testing')
+    def save(self): raise RuntimeError('Cannot publish experience during testing')
 
 def summary(records):
     by={}

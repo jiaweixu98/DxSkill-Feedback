@@ -107,7 +107,7 @@ def read_pair(paths, reference):
         audit = json.loads((path / "audit.json").read_text())
         require(
             manifest["partition"] == "holdout" and manifest["feedback"] == "none",
-            "Expected frozen holdout runs",
+            "Expected frozen evaluations on the test set",
         )
         require(
             sha256_file(path / "manifest.json") == audit["manifest_sha256"],
@@ -117,7 +117,7 @@ def read_pair(paths, reference):
             len(manifest["cases"]) == audit["verified_cases"] == audit["unique_sessions"],
             "Partial audit",
         )
-        require(audit["patient_overlap"] == audit["skill_changes"] == 0, "Invalid holdout or library")
+        require(audit["patient_overlap"] == audit["skill_changes"] == 0, "Invalid test set or library")
         require(
             len({c["patient_id"] for c in manifest["cases"]}) == len(manifest["cases"]),
             "Repeated patient",

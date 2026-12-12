@@ -1,10 +1,10 @@
-"""Extend a saved training split without moving its prefix or held-out patients."""
+"""Extend a saved training split without moving its prefix or test set."""
 
 from .splits import make_split
 
 
 def extend_training(cases, original: dict, total_train: int) -> dict:
-    """Continue the original seeded patient order beyond its frozen holdout block."""
+    """Continue the original seeded patient order beyond its fixed test set."""
     previous = original["train"]
     if total_train <= len(previous):
         raise ValueError("The extended training size must exceed the original size")

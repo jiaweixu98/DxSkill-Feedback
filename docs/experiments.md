@@ -14,9 +14,15 @@ export CDM_ARCHIVE=/absolute/path/to/mimic-cdm-1.1.zip
 python scripts/paper.py prepare "$CDM_ARCHIVE"
 ```
 
-This recreates three private manifests. First it samples one admission per patient with seed 42, starting with 100 training and 400 held-out patients. It extends the training pool to 1,000 while preserving the original prefix. Finally, seed 20260924 selects a new 400-patient confirmation set with the same disease counts as the original holdout. It excludes every patient in the two parent partitions. The wrapper checks the [expected SHA-256 digests](../splits/SHA256SUMS) and leaves existing files untouched.
+This creates three private manifests. The wrapper verifies their [SHA-256 digests](../splits/SHA256SUMS) and leaves existing files untouched.
 
-The experiments below learn from the first **250** patients in the training pool. Evaluation uses the **confirmation** patients. Never select a checkpoint based on confirmation accuracy.
+1. With seed 42, sample one admission per patient and assign 100 patients to training and 400 to a preliminary evaluation set.
+2. Extend the training pool to 1,000 patients, keeping the first 100 in order and the preliminary set fixed.
+3. With seed 20260924, draw the **400-patient test set** used in the paper. It matches the preliminary set's disease counts and excludes all 1,400 patients from the previous step.
+
+The experiments below learn from the first **250** training patients. Evaluate intermediate checkpoints and the final library on the same test set, with the library frozen and feedback disabled. Never select a checkpoint based on test accuracy.
+
+In `confirmation400-matchedmix-seed20260924.json`, the `holdout` field is the paper’s test set. The original commands and prompts use the same name.
 
 ## 2. Start and record the student server
 
@@ -123,7 +129,7 @@ The single-server examples above support this report and the paired comparison b
 
 ### Seeds and aggregation
 
-Use learning engine seeds 1 and 2 to produce two independent libraries. For each library, evaluate with inference seeds 0 and 1, restarting and recording the server for each run. Changing a folder name does not change the seed. Average the two inference accuracies for a given library, then average the two library means. For the empty comparison, average the two inference accuracies. Use the entire holdout denominator, including invalid and unfinished attempts.
+Use learning engine seeds 1 and 2 to produce two independent libraries. For each library, evaluate with inference seeds 0 and 1, restarting and recording the server for each run. Changing a folder name does not change the seed. Average the two inference accuracies for a given library, then average the two library means. For the empty comparison, average the two inference accuracies. Include all 400 test patients in the denominator, including invalid and unfinished attempts.
 
 ### Compare two frozen libraries
 

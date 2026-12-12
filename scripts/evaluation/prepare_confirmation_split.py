@@ -1,4 +1,4 @@
-"""Freeze new test patients, matching the original holdout's class counts."""
+"""Freeze a test set matching the preliminary evaluation set’s disease counts."""
 import argparse
 import json
 import random
@@ -11,7 +11,7 @@ from clinical_skill_loop.data.validation import validate_split
 
 
 def make_confirmation_split(cases, parent, seed, parent_sha256):
-    """Use index metadata only; exclude every parent train and holdout patient."""
+    """Use index metadata only; exclude patients from both parent partitions."""
     if len({case.admission_id for case in cases}) != len(cases):
         raise ValueError('Admission IDs must be unique')
     index = {case.admission_id: asdict(case) for case in cases}
@@ -25,7 +25,7 @@ def make_confirmation_split(cases, parent, seed, parent_sha256):
             used.add(row['patient_id'])
     targets = Counter(row['pathology'] for row in parent['holdout'])
     if not targets:
-        raise ValueError('Parent holdout must not be empty')
+        raise ValueError('Preliminary evaluation set must not be empty')
     groups = defaultdict(list)
     for case in sorted(cases, key=lambda row: row.admission_id):
         if not case.patient_id:

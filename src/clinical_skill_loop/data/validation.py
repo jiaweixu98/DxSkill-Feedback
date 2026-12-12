@@ -21,4 +21,4 @@ def validate_split(archive: CDMArchive, split: dict) -> None:
             admissions.add(case["admission_id"])
         patient_groups.append(patients)
     if patient_groups[0] & patient_groups[1]:
-        raise ValueError("Train/holdout patient overlap")
+        raise ValueError("Training and test sets share patients")
