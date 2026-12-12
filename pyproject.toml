@@ -1,0 +1,20 @@
+[build-system]
+requires = ["hatchling>=1.26,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "clinical-skill-loop"
+version = "0.1.0"
+description = "DxSkill: How Feedback Shapes Clinical Agents' Learning from Experience"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+baseline = ["deepseek-harness-sdk==0.1.5rc1", "mcp==1.26.0"]
+
+[project.scripts]
+clinical-loop = "clinical_skill_loop.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/clinical_skill_loop"]

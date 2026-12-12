@@ -1,0 +1,13 @@
+# New-run protocol: no model-step cap; wall-time, context and output caps remain.
+# Continuation phase: larger reflection context; diagnosis stays at 16K.
+model_revision = "5a5a776300a41aaa681dd7ff0106608ef2bc90db"
+prompt = "../src/clinical_skill_loop/agent/prompts/reflection.md"
+
+[agent]
+model = "Qwen/Qwen3-30B-A3B-Instruct-2507-FP8"
+reasoning_effort = "none"
+max_tokens = 4096
+context_window = 65536
+max_steps = 20
+unlimited_steps = true
+timeout_seconds = 900

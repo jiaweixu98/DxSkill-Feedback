@@ -1,0 +1,2 @@
+# Control: publish every normally validated proposal.
+mode = "all-cases"

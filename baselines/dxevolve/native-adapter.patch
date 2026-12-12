@@ -1,0 +1,121 @@
+diff --git a/agents/agent.py b/agents/agent.py
+index c79d69c..14ed30f 100644
+--- a/agents/agent.py
++++ b/agents/agent.py
+@@ -434,6 +434,12 @@ def create_prompt(
+     tags, tool_names, add_tool_descr, tool_use_examples, **kwargs
+ ) -> PromptTemplate:
+     template = CHAT_TEMPLATE
++    for disabled in ("PubMed Search", "Guideline Search"):
++        if disabled not in tool_names:
++            template = "\n".join(line for line in template.split("\n")
++                if not line.startswith(f"- {disabled}:")
++                and not ("You MUST use " + disabled in line))
++            template = template.replace(", " + disabled, "").replace(disabled + ", ", "")
+     # template = CHAT_TEMPLATE_guideOnly_loop         
+     template = PromptTemplate(
+         template=template,
+diff --git a/evaluators/pathology_evaluator.py b/evaluators/pathology_evaluator.py
+index a8d62dc..b69c6c0 100644
+--- a/evaluators/pathology_evaluator.py
++++ b/evaluators/pathology_evaluator.py
+@@ -1,4 +1,5 @@
+ import re
++import os
+ from typing import Any, Optional, Sequence, Tuple, List, Dict
+ from abc import abstractmethod
+ from torch import Tensor
+@@ -82,7 +83,7 @@ def build_smart_label_key_to_itemids_map(
+ 
+     return {k: _dedup_preserve_order(v) for k, v in tmp.items()}
+ 
+-lab_test_mapping_path = "../MIMIC-Clinical-Decision-Making-Dataset/lab_test_mapping.pkl"
++lab_test_mapping_path = os.environ.get("DXEVOLVE_LAB_MAPPING", "../MIMIC-Clinical-Decision-Making-Dataset/lab_test_mapping.pkl")
+ with open(lab_test_mapping_path, "rb") as f:
+     lab_test_mapping_df = pickle.load(f)
+ label2ids = build_smart_label_key_to_itemids_map(lab_test_mapping_df)
+diff --git a/models/models.py b/models/models.py
+index 82eb401..c8d0e5d 100644
+--- a/models/models.py
++++ b/models/models.py
+@@ -1,3 +1,6 @@
++import os
++import json
++import time
+ from typing import Any, List, Mapping, Dict, Optional, Tuple, Union
+ from transformers import AutoTokenizer
+ 
+@@ -117,6 +120,7 @@ def split_tagged_chat_to_messages(
+ 
+ class CustomLLM(LLM):
+     model_name: str
++    request_counter: int = 0
+     max_context_length: int
+     probabilities: torch.Tensor = None
+     exllama: bool = False
+@@ -167,7 +171,7 @@ class CustomLLM(LLM):
+             base_models = self.model_name
+         self.model = openai.OpenAI(
+             api_key="empty",
+-            base_url="Your Local Host" # For example: "http://127.0.0.1:8002/v1/"
++            base_url=os.environ["DXEVOLVE_BASE_URL"], timeout=180.0, max_retries=2
+         )
+         self.use_api = True
+         self.api_model_name = base_models
+@@ -181,7 +185,8 @@ class CustomLLM(LLM):
+             tokenizer_model_name = "zai-org/GLM-4.7"
+         else:
+             tokenizer_model_name = self.model_name
+-        self.tokenizer = AutoTokenizer.from_pretrained(tokenizer_model_name)
++        from local_experiment.tokenizer import load_text_tokenizer
++        self.tokenizer = load_text_tokenizer(os.environ["DXEVOLVE_TOKENIZER"])
+         self.tokenizer.truncation_side = "left"
+         if self.tokenizer.pad_token is None and self.tokenizer.eos_token is not None:
+             self.tokenizer.pad_token = self.tokenizer.eos_token
+@@ -209,7 +214,7 @@ class CustomLLM(LLM):
+         params = {}
+         params["temperature"] = 0.1
+         params["top_p"] = 0.7
+-        params["extra_body"] = {"top_k": 50}  
++        params["extra_body"] = {"top_k": 50, "chat_template_kwargs": {"enable_thinking": False}}  
+         self.params = params
+     
+     def get_parameters(self):
+@@ -231,19 +236,35 @@ class CustomLLM(LLM):
+         if self.use_api:
+             model_name = self.model_name
+             messages = split_tagged_chat_to_messages(prompt, self.tags)
+-            stop_current = list(set(STOP_WORDS + stop))
++            # vLLM's OpenAI schema permits four strings. Newline-prefixed
++            # variants are redundant; Qwen end markers are native EOS tokens.
++            stop_current = sorted({s.lstrip("\n") for s in STOP_WORDS + stop
++                                   if s not in {"<|im_end|>", "<|endoftext|>"}})
+             if self.is_baidu:
+                 stop_current = stop_current[:4]
+             if self.is_reason:
+                 stop_current = []
+             output = ""
++            request_seed = self.seed + self.request_counter
++            self.request_counter += 1
++            token_count = len(self.tokenizer.apply_chat_template(messages, tokenize=True, add_generation_prompt=True, enable_thinking=False))
++            available = int(os.environ.get("DXEVOLVE_SERVER_CONTEXT", "16384")) - token_count - 16
++            if available <= 0:
++                raise ValueError(f"Prompt exceeds server context: {token_count}")
++            started = time.time()
+             response = self.model.chat.completions.create(
+                 model=self.api_model_name,
+                 messages=messages,
+                 stop=stop_current,
+-                reasoning_effort="low",
++                max_tokens=min(int(os.environ.get("DXEVOLVE_MAX_OUTPUT", "4096")), available),
++                seed=request_seed,
+                 **params,
+             )
++            if os.environ.get("DXEVOLVE_REQUEST_LOG"):
++                with open(os.environ["DXEVOLVE_REQUEST_LOG"], "a") as request_log:
++                    request_log.write(json.dumps({"seed":request_seed,"phase":os.environ.get("DXEVOLVE_CALL_PHASE"),"messages":messages,
++                        "stop":stop_current,"parameters":params,"max_tokens":min(int(os.environ.get("DXEVOLVE_MAX_OUTPUT", "4096")), available),
++                        "response":response.model_dump(),"seconds":time.time()-started})+"\n")
+             choice0 = response.choices[0]
+             msg0 = choice0.message
+             output = msg0.content

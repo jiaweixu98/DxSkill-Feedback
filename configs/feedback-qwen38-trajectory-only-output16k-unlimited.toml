@@ -1,0 +1,14 @@
+# New-run protocol: no model-step cap; wall-time, context and output caps remain.
+# Separate output-budget follow-up; never use to resume a 4K-output trajectory.
+# Also pass --feedback-mode trajectory-only to hide evaluator feedback.
+model_revision = "017b9c7af6b5689d5dd426a76e0bc077eb5ca20a"
+prompt = "../src/clinical_skill_loop/agent/prompts/reflection-trajectory-only.md"
+
+[agent]
+model = "Qwen/Qwen3.8-27B-FP8"
+reasoning_effort = "low"
+max_tokens = 16384
+context_window = 65536
+max_steps = 20
+unlimited_steps = true
+timeout_seconds = 900

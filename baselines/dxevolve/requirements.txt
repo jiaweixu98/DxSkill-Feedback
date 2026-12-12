@@ -1,0 +1,20 @@
+# Native agent/NLP environment, separate from the GPU serving environment.
+# Install a platform-appropriate torch first. Full historical freeze is reference only.
+langchain==0.2.17
+langchain-community==0.2.19
+langchain-core==0.2.43
+langchain-text-splitters==0.2.4
+transformers==4.51.0
+sentence-transformers==2.3.1
+faiss-cpu==1.15.1
+numpy==1.26.4
+pandas==2.3.3
+spacy==3.7.5
+negspacy==1.0.4
+nltk==3.10.3
+thefuzz==0.22.1
+tiktoken==0.14.0
+openai==3.14.1
+tenacity==8.5.0
+sentencepiece==0.2.2
+xmltodict==1.0.4

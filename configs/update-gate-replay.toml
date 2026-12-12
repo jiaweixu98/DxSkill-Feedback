@@ -1,0 +1,7 @@
+# A separate learning setting, not an additional reflection tool.
+# At most eight strictly earlier training patients, independently sampled twice
+# under each library. Publish ties and improvements; reject regressions.
+setting = "past-training-replay-v1"
+buffer_size = 8
+repetitions = 2
+selection_seed = 20261001

@@ -1,0 +1,9 @@
+model_revision = "707f0a3b8a3c7ad586ed01e27eafbad8a27dd0f7"
+prompt = "../../src/clinical_skill_loop/agent/prompts/system.md"
+[agent]
+model = "google/gemma-4-12B-it"
+reasoning_effort = "none"
+max_tokens = 8192
+context_window = 16384
+max_steps = 20
+timeout_seconds = 900

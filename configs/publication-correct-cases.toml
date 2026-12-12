@@ -1,0 +1,3 @@
+# Reflect after every case; publish changes only after completed correct solves.
+# Earlier incorrect cases remain accessible through the existing history tools.
+mode = "correct-cases"

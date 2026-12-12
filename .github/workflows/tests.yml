@@ -1,0 +1,24 @@
+name: Synthetic checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - python: '3.11'
+            install: '.'
+          - python: '3.12'
+            install: '.[baseline]'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e '${{ matrix.install }}'
+      - run: python -m unittest discover -s tests -v
+      - run: bash -n scripts/serving/launch.sh
+      - run: GPU_IDS=0 bash scripts/serving/launch.sh --dry-run
+      - run: git diff --check

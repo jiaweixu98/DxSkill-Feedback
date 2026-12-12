@@ -1,0 +1,12 @@
+# Cross the stronger skill editor with correctness-only feedback.
+# Pass --feedback-mode score-only-trajectory as well as this configuration.
+model_revision = "017b9c7af6b5689d5dd426a76e0bc077eb5ca20a"
+prompt = "../src/clinical_skill_loop/agent/prompts/reflection-score-only.md"
+
+[agent]
+model = "Qwen/Qwen3.8-27B-FP8"
+reasoning_effort = "low"
+max_tokens = 4096
+context_window = 65536
+max_steps = 20
+timeout_seconds = 900
