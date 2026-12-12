@@ -8,6 +8,12 @@ Can a clinical agent use what it learned from one patient to diagnose the next? 
 
 [Run the experiments](docs/experiments.md) · [Read the prompts](src/clinical_skill_loop/agent/prompts) · [Inspect the clinical tools](src/clinical_skill_loop/agent/tools.py) · [Run DxEvolve](baselines/dxevolve/README.md)
 
+<p align="center">
+  <a href="docs/figures/architecture-detailed.png"><img src="docs/figures/architecture-detailed.png" width="100%" alt="DxSkill learning loop. The student requests exams, labs, and imaging, submits a diagnosis, and revises skills using one of five feedback conditions. The next patient starts with the updated library."></a>
+</p>
+
+*Figure 2 from the paper. The left side shows how the agent learns across patients. The right side shows the five feedback conditions and a sample `SKILL.md`.*
+
 ## When does learning from experience help?
 
 On the 400-patient MIMIC-CDM test set, Qwen3-30B-A3B reached **77.5%** diagnostic accuracy without learned skills. When it revised skills using only its own encounter history, accuracy fell to **28.2%**. With personalized teacher advice, the same student wrote its own skills and reached **89.1%**.
@@ -44,12 +50,6 @@ python -m unittest discover -s tests -p 'test_*native*controller.py' -v
 ## How does the agent learn?
 
 The agent sees skill names and descriptions, then loads the instructions it needs. After diagnosis, it reviews the encounter and proposes edits. Accepted edits carry over to the next patient. During evaluation on the test set, the library is frozen and the agent receives no feedback.
-
-<p align="center">
-  <a href="docs/figures/architecture-detailed.png"><img src="docs/figures/architecture-detailed.png" width="100%" alt="DxSkill learning loop. The student requests exams, labs, and imaging, submits a diagnosis, and revises skills using one of five feedback conditions. The next patient starts with the updated library."></a>
-</p>
-
-*Figure 2 from the paper. The example on the right shows the difference between a skill's catalog entry and the instructions loaded on demand.*
 
 | Condition | Information available to the student during reflection |
 |---|---|
