@@ -39,7 +39,7 @@ def main():
     parser.add_argument('--seed', type=int, default=1)
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
-    rows, details, hardware, artifacts = [], [], [], []
+    rows, details, hardware = [], [], []
     reference = None
     reference_prompt = None
     sessions = set()
@@ -80,57 +80,36 @@ def main():
                            f"{summary['correct']}/400 | {summary['accuracy']:.2%} | "
                            f"{timing['wall_seconds']:.3f} | {failures} | "
                            f"{summary['tokens']['outputTokens']:,} |")
-            artifacts.append(f'- `{root}`: complete traces, manifest, timing, scores, and independent audit.')
         accuracies = [entry[1]['accuracy'] for entry in pair]
         times = [entry[2]['wall_seconds'] for entry in pair]
         model = first['settings']['model']
         rows.append(f'| {model} | {accuracies[0]:.2%} | {accuracies[1]:.2%} | '
                     f'{sum(accuracies)/2:.2%} | {(max(accuracies)-min(accuracies))*100:.2f} | '
                     f'{times[0]/60:.2f} / {times[1]/60:.2f} | {sum(times)/120:.2f} |')
-        thinking = 'Off (native)' if first['settings']['reasoning_effort'] is None else 'On (low requested)'
-        precision = 'Official FP8' if model.endswith('-FP8') else 'BF16'
-        hardware.append(f'| {model} | {precision} | {thinking} | 6 × A6000 (48 GB) | 1 | 6 | 4 / 24 |')
+        hardware.append(f"| {model} | {first['settings']['reasoning_effort'] or 'none'} | "
+                        f"{first['serving'].get('gpu_count', 'unrecorded')} | 6 | 4 / 24 |")
     assert len(sessions) == len(args.originals) * 800
-    text = '''# Two-seed baseline comparison
+    text = f'''# Two-seed comparison
 
-Each model ran twice on the same 400 held-out patients, with engine seeds 0 and 1.
-The data split remains seed 42. Every run passed the independent artifact audit;
-all case sessions across these runs are distinct. Skills remained empty and frozen.
+Each model ran twice on the same 400 held-out patients with engine seeds 0 and {args.seed}.
+The audit verified distinct sessions across runs. Each run used six replicas
+with tensor parallelism set to one. Unfinished cases count as incorrect.
 
-| Model | Seed 0 accuracy | Seed 1 accuracy | Mean accuracy | Range (percentage points) | Wall minutes, seed 0 / 1 | Mean wall minutes |
+| Model | Seed 0 accuracy | Seed {args.seed} accuracy | Mean accuracy | Range (percentage points) | Wall minutes, seed 0 / {args.seed} | Mean wall minutes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 ''' + '\n'.join(rows) + '''
 
-| Model | Weight format | Thinking | Total GPUs per run | GPUs per replica (TP) | Independent replicas | Workers per replica / total |
-| --- | --- | --- | --- | ---: | ---: | --- |
+| Model | Reasoning effort | GPUs in first run | Replicas | Workers per replica / total |
+| --- | --- | ---: | ---: | ---: |
 ''' + '\n'.join(hardware) + '''
 
 | Model | Engine seed | Correct | Accuracy | Wall seconds | Non-completions | Output tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 ''' + '\n'.join(details) + '''
 
-Wall time includes data validation, model/tool sessions, and scoring; it excludes
-model loading, compilation, warmup, and subsequent auditing. Timers use process
-start and summary-write timestamps with approximately one second uncertainty.
-All wall times measure six-GPU throughput. Each full model fits on one card;
-the six replicas process different cases. These are not single-GPU runtimes.
-
-The engine seed controls server-global random state; individual requests remain
-unseeded, and online scheduling can affect outputs. Two runs provide descriptive
-spread, not a reliable variance estimate or a guarantee of bitwise reproducibility.
-The same 400 patients occur in both runs, so this is not an 800-patient test set.
-Mean accuracy is the arithmetic mean of the two run accuracies.
-
-FP8 on these Ampere GPUs uses fallback kernels. Thinking mode, tokenizers, and
-output lengths also differ across models; speed differences cannot be attributed
-to active parameter count alone. The frozen scorer evaluates primary diagnosis,
-not treatment quality. All non-completions count as incorrect. No holdout results
-were used to modify prompts, skills, sampling settings, or the scorer.
-See [repeat protocol](seed_repeat_protocol.md) and [first-run comparison](model_comparison.md).
-
-Local artifacts:
-
-''' + '\n'.join(artifacts) + '\n'
+Mean accuracy averages the two runs. Each patient appears in both runs.
+The difference between the two scores describes variation across these seeds.
+'''
     args.output.write_text(text)
     print(args.output)
 

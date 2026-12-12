@@ -32,67 +32,44 @@ def main():
             k:v for k,v in reference['settings'].items() if k not in {'model', 'reasoning_effort'}}
         assert frozen_source_hashes(manifest) == frozen_source_hashes(reference)
     rows, cohorts, hardware = [], [], []
-    for root, (manifest, summary, timing) in zip(args.runs, loaded):
+    for manifest, summary, timing in loaded:
         model = manifest['settings']['model']
         speedup = reference_time['wall_seconds'] / timing['wall_seconds']
         failures = 400 - summary['statuses'].get('completed', 0)
         servers = manifest['serving']['servers']
         tp = {int(s['argv'][s['argv'].index('--tensor-parallel-size')+1]) for s in servers}
         assert tp == {1} and len(servers) == 6
-        thinking = 'Off (native)' if manifest['settings']['reasoning_effort'] is None else 'On (low requested)'
-        precision = 'Official FP8' if model.endswith('-FP8') else 'BF16'
-        hardware.append(f"| {model} | {precision} | {thinking} | 6 × A6000, 48 GB each | 1 (TP=1) | 6 | 4 / 24 |")
+        workers = manifest["workers_per_endpoint"]
+        hardware.append(f"| {model} | {manifest['settings']['reasoning_effort'] or 'none'} | "
+                        f"{manifest['serving'].get('gpu_count', 'unrecorded')} | {len(servers)} | "
+                        f"{workers} / {len(servers) * workers} |")
         rows.append(f"| {model} | {summary['correct']}/400 | {summary['accuracy']:.2%} | "
                     f"{timing['wall_seconds']/60:.2f} | {speedup:.2f}× | "
                     f"{summary['mean_case_seconds']:.1f} | {failures} | {summary['tokens']['outputTokens']:,} |")
         cohorts.append(f"| {model} | " + ' | '.join(
             f"{summary['by_class'][label]['accuracy']:.1%}" for label in loaded[0][1]['by_class']) + ' |')
-    text = '''# Model baseline comparison
+    text = '''# Model comparison
 
-Each model attempted the same 400 held-out cases once through DeepSeek Harness,
-using six A6000 GPUs, 24 concurrent workers, fresh sessions, identical clinical
-tools and prompts, and empty frozen skills. All runs passed the independent
-artifact audit. Non-completions remain incorrect in the 400-case denominator.
+Each run used the same 400 held-out cases, the same clinical instructions and
+six replicas with tensor parallelism set to one. The scorer evaluates primary
+diagnosis. Unfinished cases count as incorrect.
 
-| Model | Weight format | Thinking | Total GPUs per run | GPUs per replica | Independent replicas | Workers per replica / total |
-| --- | --- | --- | --- | --- | ---: | --- |
+| Model | Reasoning effort | GPUs | Replicas | Workers per replica / total |
+| --- | --- | ---: | ---: | ---: |
 ''' + '\n'.join(hardware) + '''
 
-| Model | Correct | Accuracy | Wall minutes | Speedup vs 27B | Mean case seconds | Non-completions | Output tokens |
+| Model | Correct | Accuracy | Wall minutes | Speedup vs first row | Mean case seconds | Non-completions | Output tokens |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 ''' + '\n'.join(rows) + '''
 
-| Model | Appendicitis | Cholecystitis | Diverticulitis | Pancreatitis |
-| --- | ---: | ---: | ---: | ---: |
+| Model | ''' + ' | '.join(label.title() for label in loaded[0][1]['by_class']) + ''' |
+| --- | ''' + ' ---: |' * len(loaded[0][1]['by_class']) + '''
 ''' + '\n'.join(cohorts) + '''
 
-Wall time includes data validation, all model/tool sessions, and automatic
-scoring. It excludes downloading, server startup/compilation, and subsequent
-auditing. Mean case latency overlaps across workers. The timer uses OS process
-start and summary-file write timestamps, with about one second uncertainty.
-Each replica holds the entire model on one GPU; the six GPUs process separate
-cases. No model is sharded across multiple GPUs. These full-run wall times are
-six-GPU throughput measurements, not single-GPU runtimes. Mean case latency is
-also measured under four-worker contention, not as an isolated single request.
-
-Weight format and thinking mode are listed explicitly for each model. FP8
-deployment on Ampere uses compatible fallback kernels rather than native FP8
-Tensor Core operations. Different tokenizers, thinking behavior, and
-trajectory lengths affect runtime. These are practical deployment speedups,
-not isolated kernel benchmarks. This is one stochastic run per model.
-Non-thinking models can gain speed by generating fewer tokens, so their speedup
-must not be attributed to architecture or active parameter count alone.
-
-The frozen scorer evaluates one primary diagnosis in the final JSON; treatment
-quality is not scored. Its conservative negation rule and output-format policy
-remain unchanged. See [comparison protocol](small_model_protocol.md) and
-[original scoring protocol](baseline_protocol.md) for details. These holdout
-results must not become feedback for skill learning.
-The additional MoE condition is specified in [MoE protocol](moe_protocol.md).
-
-Local artifacts:
-
-''' + '\n'.join(f'- `{root}`: manifest, timing, scores, audit, and complete traces.' for root in args.runs) + '\n'
+Speedup divides the first run's wall time by each run's wall time. Cases can
+overlap across workers. Tokenization, reasoning and response length can all
+affect these times.
+'''
     args.output.write_text(text)
     print(args.output)
 

@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use DxSkill, please cite this software and include the commit you used."
+type: software
+title: "DxSkill: How Feedback Shapes Clinical Agents' Learning from Experience"
+authors:
+  - family-names: Xu
+    given-names: Jiawei
+  - family-names: Xiong
+    given-names: Yiming
+  - family-names: Wu
+    given-names: Yining
+  - family-names: Fang
+    given-names: Jinrui
+  - family-names: Kang
+    given-names: Eunseo
+  - family-names: Han
+    given-names: Yan
+  - family-names: Wang
+    given-names: Peihao
+  - family-names: Li
+    given-names: Pan
+  - family-names: Ding
+    given-names: Ying
+repository-code: "https://github.com/jiaweixu98/DxSkill-Feedback"
+version: "0.1.0"
+license: MIT

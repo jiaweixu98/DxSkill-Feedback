@@ -7,8 +7,14 @@ name = "clinical-skill-loop"
 version = "0.1.0"
 description = "DxSkill: How Feedback Shapes Clinical Agents' Learning from Experience"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "src/clinical_skill_loop/resources/MIMIC_FRAMEWORK_LICENSE.txt", "baselines/dxevolve/DXEVOLVE_LICENSE.txt"]
 requires-python = ">=3.11"
 dependencies = []
+
+[project.urls]
+Repository = "https://github.com/jiaweixu98/DxSkill-Feedback"
+Documentation = "https://github.com/jiaweixu98/DxSkill-Feedback/blob/main/docs/experiments.md"
 
 [project.optional-dependencies]
 baseline = ["deepseek-harness-sdk==0.1.5rc1", "mcp==1.26.0"]
@@ -18,3 +24,17 @@ clinical-loop = "clinical_skill_loop.cli:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/clinical_skill_loop"]
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/README.md", "/CITATION.cff", "/.gitignore", "/docs/experiments.md",
+    "/docs/figures/clinical-cost.png", "/docs/figures/architecture-detailed.png",
+    "/configs/**/*.toml", "/requirements/*.lock.txt", "/splits/SHA256SUMS",
+    "/src/clinical_skill_loop/**/*.py", "/src/clinical_skill_loop/agent/prompts/*.md",
+    "/src/clinical_skill_loop/learning/guidelines/*.md",
+    "/src/clinical_skill_loop/resources/README.md", "/src/clinical_skill_loop/resources/tool_mappings.json",
+    "/scripts/**/*.py", "/scripts/serving/launch.sh", "/tests/*.py",
+    "/baselines/dxevolve/README.md", "/baselines/dxevolve/setup.sh",
+    "/baselines/dxevolve/native-adapter.patch", "/baselines/dxevolve/requirements.txt",
+    "/baselines/dxevolve/local_experiment/*.py", "/baselines/dxevolve/local_experiment/requirements-resolved.txt",
+]

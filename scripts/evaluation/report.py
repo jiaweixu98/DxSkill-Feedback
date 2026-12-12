@@ -1,10 +1,88 @@
-"""Render an aggregate-only baseline report after the full artifact audit passes."""
+"""Render aggregate metrics for an audited empty or frozen skill library."""
 
 import argparse
 import json
 from pathlib import Path
 
+from clinical_skill_loop.agent.patch import ALLOWED_TOOLS
 from clinical_skill_loop.evaluation.artifacts import read_run
+
+
+def render_report(root: Path) -> str:
+    manifest, summary, timing = read_run(root)
+    audit = json.loads((root / "audit.json").read_text())
+    settings = manifest["settings"]
+    serving = manifest["serving"]
+    library = manifest["skills"]
+    if library == "frozen-library":
+        library += " (" + manifest["skill_manifest"]["tree_sha256"] + ")"
+    low, high = summary["accuracy_wilson_95"]
+    replicas = len(manifest["endpoints"])
+    workers = manifest["workers_per_endpoint"]
+    lines = [
+        "# DxSkill evaluation",
+        "",
+        f"**{summary['correct']}/{summary['cases']} correct ({summary['accuracy']:.2%})** "
+        f"on primary diagnosis with `{settings['model']}`.",
+        f"The Wilson 95% interval is {low:.1%}–{high:.1%}. "
+        f"Macro accuracy is {summary['macro_accuracy']:.1%}.",
+        "The interval describes uncertainty across cases in one run. "
+        "It does not measure variation across training runs.",
+        "",
+        "| Cohort | Cases | Correct | Accuracy |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for label, group in summary["by_class"].items():
+        accuracy = f"{group['accuracy']:.1%}" if group["n"] else "n/a"
+        lines.append(f"| {label.title()} | {group['n']} | {group['correct']} | {accuracy} |")
+    lines += [
+        "",
+        "## Completion and tool use",
+        "",
+        f"Completed {summary['statuses'].get('completed', 0)} of {summary['cases']} cases. "
+        "Unfinished cases count as incorrect. Treatment quality is outside the score.",
+        f"The scorer flagged {summary['non_strict_format']} non-strict answers, "
+        f"including {summary['invalid_format']} invalid answers.",
+        "",
+        "| Tool | Attempts | Cases with an attempt |",
+        "| --- | ---: | ---: |",
+    ]
+    for name, count in sorted(summary["tool_calls"].items()):
+        if name in ALLOWED_TOOLS:
+            lines.append(f"| {name} | {count} | {audit['cases_using_each_tool'].get(name, 0)} |")
+    unknown = sum(n for name, n in summary["tool_calls"].items() if name not in ALLOWED_TOOLS)
+    if unknown:
+        lines.append(f"| Other attempts | {unknown} | — |")
+    lines += [
+        "",
+        "## Run configuration",
+        "",
+        f"- Partition — {manifest['partition']}",
+        f"- Skill library — {library}",
+        f"- Model revision — `{manifest['model_revision']}`",
+        f"- Engine seed — {serving.get('engine_seed', 'unrecorded')}",
+        f"- Context limit — {settings['context_window']:,} tokens",
+        f"- Output limit — {settings['max_tokens']:,} tokens per step",
+        f"- Reasoning effort — {settings.get('reasoning_effort') or 'none'}",
+        f"- GPUs — {serving.get('gpu_count', 'unrecorded')}",
+        f"- Replicas — {replicas}",
+        f"- Workers — {workers} per replica, {replicas * workers} total",
+        f"- Wall time — {timing['wall_seconds']:.1f} seconds",
+        f"- Mean case time — {summary['mean_case_seconds']:.1f} seconds",
+        f"- Mean steps — {summary['mean_steps']:.2f}",
+        f"- Tokens — {summary['tokens']['inputTokens']:,} input, "
+        f"{summary['tokens']['outputTokens']:,} output",
+        "",
+        "## Verification",
+        "",
+        f"The audit verified {audit['verified_cases']} cases and "
+        f"{audit['unique_sessions']} distinct sessions.",
+        "",
+        f"- Source commit — `{manifest['source_commit']}`",
+        f"- Manifest SHA-256 — `{summary['manifest_sha256']}`",
+        "",
+    ]
+    return "\n".join(lines)
 
 
 def main():
@@ -12,113 +90,9 @@ def main():
     parser.add_argument("run", type=Path)
     parser.add_argument("--output", type=Path, default=Path("docs/baseline_results.md"))
     args = parser.parse_args()
-    manifest, summary, timing = read_run(args.run)
-    audit = json.loads((args.run / "audit.json").read_text())
-    rows = [json.loads(p.read_text()) for p in (args.run / "cases").glob("*/prediction.json")]
-    reasons = {}
-    for row in rows:
-        if row["status"] != "completed":
-            key = row.get("finish_reason") or row.get("error_type", "unknown")
-            reasons[key] = reasons.get(key, 0) + 1
-    low, high = summary["accuracy_wilson_95"]
-    table = "\n".join(f"| {label.title()} | {v['n']} | {v['correct']} | {v['accuracy']:.1%} |"
-                       for label, v in summary["by_class"].items())
-    tool_table = "\n".join(f"| {name} | {count} | {audit['cases_using_each_tool'].get(name, 0)} |"
-                            for name, count in summary["tool_calls"].items())
-    text = f"""# Interactive baseline: 400 held-out cases
-
-The fixed baseline scored **{summary['correct']}/400 ({summary['accuracy']:.2%})**
-on the primary-diagnosis metric. The Wilson 95% interval is **{low:.1%}–{high:.1%}**;
-macro accuracy is **{summary['macro_accuracy']:.1%}**.
-
-This is one run of `{manifest['settings']['model']}` through DeepSeek
-Harness, with clinical observation tools, a fresh runtime/session for every case,
-and an empty frozen skill library. It includes all 400 saved holdouts. No feedback
-or learning occurred. See [the exact protocol](baseline_protocol.md).
-
-## Results
-
-Hardware: **6 × RTX A6000 (48 GB each)**, with **one complete model per GPU
-(TP=1)**, **six independent replicas**, and **4 workers per replica / 24 total**.
-The model is not sharded across GPUs. Reported full-run wall time is for this
-six-GPU setup; case latency is measured under concurrent load.
-
-| Cohort | Cases | Correct | Accuracy |
-| --- | ---: | ---: | ---: |
-{table}
-
-Completion statuses: `{json.dumps(summary['statuses'], sort_keys=True)}`.
-Non-completion reasons: `{json.dumps(reasons, sort_keys=True)}`.
-Unparseable final answers: **{summary['invalid_format']}**.
-Non-strict formatting, including unparseable answers: **{summary['non_strict_format']}**.
-Unknown tool attempts rejected by Harness: `{json.dumps(audit.get('rejected_unknown_tool_calls', {}), sort_keys=True)}`.
-Non-completed cases receive no accuracy credit and remain in the denominator.
-
-Tool counts include attempted calls, including any rejected unknown names.
-
-| Tool | Attempts | Cases with an attempt |
-| --- | ---: | ---: |
-{tool_table}
-
-Mean model steps: **{summary['mean_steps']:.2f}**.
-Mean case latency under concurrent execution: **{summary['mean_case_seconds']:.1f} seconds**.
-Total wall-clock duration for all 400 cases and automatic scoring:
-**{timing['wall_seconds'] / 60:.2f} minutes ({timing['wall_seconds']:.1f} seconds)**.
-Started: `{timing['started_at_utc']}`; finished: `{timing['finished_at_utc']}`.
-This spans baseline process launch through the summary write, including data
-validation, with 24 workers across six GPUs. Model setup and the later independent
-audit are excluded. The start was recovered from Linux process accounting while
-the run was live; allow about one second of timestamp uncertainty. Individual case
-latencies overlap and must not be summed to obtain wall-clock duration.
-Total input tokens: **{summary['tokens']['inputTokens']:,}**;
-total output tokens, including reasoning: **{summary['tokens']['outputTokens']:,}**.
-Input token totals count repeated conversation prefixes on subsequent model steps.
-
-## Verification
-
-The independent artifact audit verified **400 cases and 400 unique sessions**,
-zero train/holdout patient overlap, no unexpected tool catalogs, unchanged empty
-skill trees, observation files matching the archive, and scores reproduced from
-the saved raw responses. Source file hashes match the pre-run manifest.
-
-Serving checks and their local evidence are recorded in the serving manifest
-and experiment protocol. The Harness integration test exercises all three
-clinical tools, reasoning replay, and session isolation with synthetic data.
-
-## Interpretation and limits
-
-This is an interactive primary-diagnosis baseline, not a reproduction of the
-paper's full evaluator. The frozen scorer recognizes one cohort keyword in the
-final JSON diagnosis and rejects negation/differential tokens. It is conservative:
-qualifiers containing negation tokens can also lose credit. It does not apply the
-upstream fuzzy or alternative-diagnosis matching, and treatment quality is not
-scored. Full responses and tool traces are retained for transparent review.
-
-Sampling used temperature 1.0, top-p 0.95, top-k 20, and reasoning effort
-`{manifest['settings']['reasoning_effort'] or 'none (non-thinking model)'}`,
-with 4,096 output tokens per step and a 16,384-token context. There is only one
-generation run, so the confidence interval describes uncertainty across these
-cases, not variability across stochastic reruns. Do not use holdout errors as
-feedback for subsequent skill learning.
-
-## Provenance and local artifacts
-
-- Experiment source commit: `{manifest['source_commit']}`.
-- Model revision: `{manifest['model_revision']}`.
-- Serving versions: `{json.dumps(manifest['serving']['packages'], sort_keys=True)}`.
-- Harness SDK/runtime: `{manifest['packages']['deepseek-harness-sdk']}`.
-- Manifest SHA-256: `{summary['manifest_sha256']}`.
-- Local run: `{args.run}`.
-- `summary.json`: aggregate metrics; `case_results.csv`: case-level results.
-- `audit.json`: verification and artifact hashes; `manifest.json`: frozen configuration.
-- `timing.json`: start/end timestamps, total wall time, and timing provenance.
-- `cases/*/events.jsonl`: full Harness traces; `cases/*/prediction.json`: scored outputs.
-
-Case-level files and clinical text remain outside Git. This report contains only
-aggregate results. Re-run `scripts/evaluation/audit.py` before regenerating it.
-"""
+    text = render_report(args.run)
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(text)
+    args.output.write_text(text, encoding="utf-8")
     print(args.output)
 
 

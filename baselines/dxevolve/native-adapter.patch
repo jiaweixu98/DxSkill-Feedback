@@ -35,7 +35,7 @@ index a8d62dc..b69c6c0 100644
      lab_test_mapping_df = pickle.load(f)
  label2ids = build_smart_label_key_to_itemids_map(lab_test_mapping_df)
 diff --git a/models/models.py b/models/models.py
-index 82eb401..c8d0e5d 100644
+index 82eb401..2263ff7 100644
 --- a/models/models.py
 +++ b/models/models.py
 @@ -1,3 +1,6 @@
@@ -77,7 +77,7 @@ index 82eb401..c8d0e5d 100644
          params["temperature"] = 0.1
          params["top_p"] = 0.7
 -        params["extra_body"] = {"top_k": 50}  
-+        params["extra_body"] = {"top_k": 50, "chat_template_kwargs": {"enable_thinking": False}}  
++        params["extra_body"] = {"top_k": 50, "chat_template_kwargs": {"enable_thinking": False}}
          self.params = params
      
      def get_parameters(self):

@@ -6,7 +6,7 @@ The following recipe uses the native skill catalog and skill reader. It illustra
 
 ## 1. Prepare the inputs
 
-Activate the Harness environment from the [README](../README.md). Work inside approved storage. The generated split files contain patient identifiers. The archive stays in place.
+Activate the Harness environment from the [README](../README.md). Use an editable installation from a Git checkout so the audit can verify the source files against the recorded commit. Keep the archive outside the repository. Store generated splits, transcripts, skill libraries and diffs in approved storage. Split files contain patient identifiers, and even a Markdown trace can contain clinical text.
 
 ```bash
 umask 077
@@ -103,13 +103,23 @@ python scripts/paper.py evaluate "$CDM_ARCHIVE" \
   --training runs/F3-L1 --checkpoint 250 --output runs/F3-L1-E0
 ```
 
-Use checkpoints 50, 100, 150 or 250. For the no-skill comparison, start a fresh evaluation server with the matching seed and record it under `private/qwen-empty-eval-0`.
+The checkpoint options are 50, 100, 150 and 250. For the no-skill comparison, start a fresh evaluation server with the matching seed and record it under `private/qwen-empty-eval-0`.
 
 ```bash
 python scripts/paper.py evaluate "$CDM_ARCHIVE" \
   --manifest private/qwen-empty-eval-0/serving.json \
   --empty --output runs/empty-E0
 ```
+
+### Inspect an audited run
+
+Each evaluation creates `summary.json` with aggregate metrics and `audit.json` with the verification record. To render an aggregate report for one run, execute the following command from the checkout root.
+
+```bash
+python -m scripts.evaluation.report runs/F3-L1-E0 --output runs/F3-L1-E0/report.md
+```
+
+The single-server examples above support this report and the paired comparison below. The older `compare.py`, `compare_seeds.py` and `experiments/repeat.py` utilities expect six replicas and additional local artifacts. The `compare_skills.py` utility requires per-seed evaluation plans. None of these extra inputs are needed for the workflow in this guide.
 
 ### Seeds and aggregation
 

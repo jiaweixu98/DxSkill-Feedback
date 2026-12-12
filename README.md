@@ -4,15 +4,27 @@
 
 Jiawei Xu, Yiming Xiong, Yining Wu, Jinrui Fang, Eunseo Kang, Yan Han, Peihao Wang, Pan Li, and Ying Ding
 
-DxSkill lets a clinical agent change how it solves future cases by revising a library of Markdown skills. Model weights stay fixed. After each training encounter the agent receives a specified form of feedback, proposes edits, and submits a library for validation. Evaluation runs with the library frozen.
+Can a clinical agent use what it learned from one patient to diagnose the next? In DxSkill, the agent can add, revise, or remove Markdown skills after each training encounter. Its model weights stay fixed.
 
 [Run the experiments](docs/experiments.md) · [Read the prompts](src/clinical_skill_loop/agent/prompts) · [Inspect the clinical tools](src/clinical_skill_loop/agent/tools.py) · [Run DxEvolve](baselines/dxevolve/README.md)
 
+## When does learning from experience help?
+
+On 400 held-out MIMIC-CDM cases, Qwen3-30B-A3B reached **77.5%** diagnostic accuracy without learned skills. When it revised skills using only its own encounter history, accuracy fell to **28.2%**. With personalized teacher advice, the same student wrote its own skills and reached **89.1%**.
+
+<p align="center">
+  <a href="docs/figures/clinical-cost.png"><img src="docs/figures/clinical-cost.png" width="600" alt="Qwen accuracy against simulated cost per patient. Accuracy was 77.5% without learning, 28.2% with the trajectory alone, 81.4% with correctness feedback, 86.9% with the reference diagnosis, 83.4% with guidelines, and 89.1% with teacher advice."></a>
+</p>
+
+*Figure 4 from the paper. Using fixed prices for visits and tests, we estimate a mean cost of USD 680 per patient with teacher advice and USD 797 without skill learning.*
+
 ## Try it without clinical data
 
-Use Python 3.12 from the repository root. The first test suite uses synthetic fixtures. The two dry runs print commands without loading a model or contacting a server.
+Use Python 3.12 on Linux or macOS. The tests use synthetic fixtures. The two dry runs print commands without loading a model or contacting a server.
 
 ```bash
+git clone https://github.com/jiaweixu98/DxSkill-Feedback.git
+cd DxSkill-Feedback
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
@@ -22,24 +34,34 @@ python scripts/paper.py train F3 example.zip --manifest server.json --output run
 python scripts/serving/local.py serve qwen --stage learn --seed 1 --gpu-ids 0 --dry-run
 ```
 
-For an end-to-end synthetic run, install the Harness extra and run the controller tests. They start a local scripted model endpoint, invoke the real Harness and MCP tools, process two synthetic encounters, resume training, and check the saved evidence. No API key or GPU is needed.
+The base installation skips tests that depend on the optional Harness runtime. To exercise the full loop, install the extra below. The controller tests start a scripted model on localhost, invoke the real Harness and MCP tools, learn from synthetic encounters, resume training, and audit the saved evidence. No API key or GPU is needed.
 
 ```bash
 python -m pip install -e '.[baseline]'
 python -m unittest discover -s tests -p 'test_*native*controller.py' -v
 ```
 
-## Which feedback does the agent see?
+## How does the agent learn?
 
-| Condition | Information available during reflection | Who writes the skill? |
-|---|---|---|
-| F1 | The encounter trajectory | Student |
-| F2 | F1 and a correctness judgment | Student |
-| F3 | F2 and the reference diagnosis with evaluation details | Student |
-| F4 | F3 and the relevant [guideline excerpt](src/clinical_skill_loop/learning/guidelines) | Student |
-| F5 | F3 and personalized advice from a teacher that can inspect the skills | Student |
+The agent sees skill names and descriptions, then loads the instructions it needs. After diagnosis, it reviews the encounter and proposes edits. Accepted edits carry over to the next patient. During held-out evaluation, the library is frozen and the agent receives no feedback.
 
-The **teacher-editing** experiment changes the last column for F1–F3. A separate model writes the proposed changes. In F5 the teacher gives advice and the student still writes the changes. The **empty baseline** goes directly to evaluation with no learned skills.
+<p align="center">
+  <a href="docs/figures/architecture-detailed.png"><img src="docs/figures/architecture-detailed.png" width="100%" alt="DxSkill learning loop. The student requests exams, labs, and imaging, submits a diagnosis, and revises skills using one of five feedback conditions. The next patient starts with the updated library."></a>
+</p>
+
+*Figure 2 from the paper. The example on the right shows the difference between a skill's catalog entry and the instructions loaded on demand.*
+
+| Condition | Information available to the student during reflection |
+|---|---|
+| F1 | The encounter trajectory |
+| F2 | F1 and a correctness judgment |
+| F3 | F2 and the reference diagnosis with evaluation details |
+| F4 | F3 and the relevant [guideline excerpt](src/clinical_skill_loop/learning/guidelines) |
+| F5 | F3 and personalized advice from a teacher that can inspect the skills |
+
+In the **teacher-editing** experiment a separate model writes the proposed changes for F1–F3. In F5 the teacher gives advice and the student writes the changes. The **empty baseline** goes directly to evaluation with no learned skills.
+
+The [experiment guide](docs/experiments.md) covers Qwen and Gemma, the 250 training encounters, and evaluation on 400 held-out patients. It distinguishes independent learning runs from repeated inference with the same library.
 
 ## Where to look in the code
 
@@ -55,8 +77,18 @@ The **teacher-editing** experiment changes the last column for F1–F3. A separa
 
 This is a source release of the native skill interface. It contains experiment code, prompts, configuration, tests, and a pinned adapter for the native DxEvolve comparison. The [experiment guide](docs/experiments.md) describes which settings each entry point runs. The external MIMIC-CDM ReAct framework is maintained [upstream](https://github.com/paulhager/MIMIC-Clinical-Decision-Making-Framework).
 
-Clinical experiments require the investigator's own authorized [MIMIC-CDM 1.1](https://github.com/paulhager/MIMIC-Clinical-Decision-Making-Dataset) archive and an appropriate local inference environment. Patient records, patient lists, trained libraries, logs, predictions, model weights, and historical results are excluded. Keep locally generated materials in approved storage. This is research software for retrospective experiments. Its outputs are unsuitable for patient care.
+Clinical experiments require the investigator's own authorized [MIMIC-CDM 1.1](https://github.com/paulhager/MIMIC-Clinical-Decision-Making-Dataset) archive and an appropriate local inference environment. Patient records, patient lists, trained libraries, logs, predictions, model weights, and raw experiment results are excluded. Keep locally generated materials in approved storage. This is research software for retrospective experiments. Its outputs are unsuitable for patient care.
 
-See the [mapping provenance](src/clinical_skill_loop/resources/README.md) for the upstream clinical tool conventions. External datasets, dependencies, and models retain their own terms.
+Use synthetic examples for issues and pull requests. Keep clinical text, patient identifiers, local paths, model outputs and learned skills out of public reports.
+
+## Citation and license
+
+Use [CITATION.cff](CITATION.cff) to cite the software. Include the Git commit used for your experiments.
+
+DxSkill code is released under the [MIT License](LICENSE). Third-party materials retain their own terms.
+
+- The [clinical tool mappings](src/clinical_skill_loop/resources/README.md) come from the MIMIC Clinical Decision Making Framework. Its [original license](src/clinical_skill_loop/resources/MIMIC_FRAMEWORK_LICENSE.txt) is included.
+- The [DxEvolve adapter](baselines/dxevolve/README.md) applies a patch to a pinned upstream checkout. See the [DxEvolve license](baselines/dxevolve/DXEVOLVE_LICENSE.txt).
+- The [guideline files](src/clinical_skill_loop/learning/guidelines) identify the clinical sources used for F4. Dataset and model access are separate from this code release.
 
 Contact [Jiawei Xu](mailto:jiaweixu@utexas.edu).
